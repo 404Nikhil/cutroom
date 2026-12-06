@@ -5,9 +5,9 @@ set -eu
 cd "$(dirname "$0")"
 
 if [ "$(uname -s)-$(uname -m)" = "Darwin-arm64" ]; then
-  packages="mlx-whisper numpy"
+  packages="mlx-whisper numpy pillow"
 else
-  packages="faster-whisper numpy"
+  packages="faster-whisper numpy pillow"
 fi
 
 if command -v uv >/dev/null 2>&1; then

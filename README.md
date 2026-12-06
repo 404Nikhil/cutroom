@@ -22,11 +22,17 @@ It is built for the way editing actually goes wrong:
 | `reference/CRAFT.md` | hooks, rhythm, context scenes, type, sound and the cheap tells |
 | `reference/PIPELINE.md` | workspace, `plan.json` schema and every command |
 | `reference/CHECKLISTS.md` | the pre-flight and delivery checks for both formats |
+| `scripts/run.py` | the whole baseline in one command: transcribe → assemble → plan → render → prove → stills → upload copy |
+| `scripts/doctor.py` | check ffmpeg, libass, Pillow, numpy and Whisper |
 | `scripts/transcribe.py` | verbatim, word-timed transcription with take splitting |
 | `scripts/assemble.py` | dead air, fillers, repeats, retakes and ghost words removed; edges snapped to the voice |
-| `scripts/plan.py` | hook candidates, a beat strip, context opportunities and format budgets |
-| `scripts/render.py` | 9:16 or 16:9, speed, punch-ins, captions, ducked music, −14 LUFS |
+| `scripts/plan.py` | hook candidates, scene strip, context opportunities, type, SFX and format budgets |
+| `scripts/render.py` | 9:16 or 16:9, speed, punch-ins, scene cards, B-roll, type, captions, ducked music, −14 LUFS |
+| `scripts/scenes.py` | takeover plates, side panels and phone/TV/editor/browser/laptop/call/cinema/polaroid/post cards |
+| `scripts/sfx.py` | a tiny synthesised hit/whoosh/pop/click/static library |
 | `scripts/verify.py` | sound test, missing/extra words, loudness, black and frozen stretches |
+| `scripts/stills.py` | a labelled contact sheet of every beat and type event |
+| `scripts/chapters.py` | YouTube chapters, description, tags and caption/cover notes |
 
 ## Install
 
@@ -60,9 +66,10 @@ Then ask for an edit. The skill triggers on "make a reel", "rough cut", "remove 
 ```bash
 cd cutroom
 sh setup.sh
+.venv/bin/python scripts/doctor.py
 ```
 
-This creates `.venv` with Whisper and numpy, using `mlx-whisper` on Apple Silicon and `faster-whisper` elsewhere. It needs `ffmpeg` on `PATH` or `FFMPEG=/path/to/ffmpeg`.
+This creates `.venv` with Whisper, numpy and Pillow, using `mlx-whisper` on Apple Silicon and `faster-whisper` elsewhere. It needs `ffmpeg` on `PATH` or `FFMPEG=/path/to/ffmpeg`.
 
 Burned captions need an ffmpeg built with **libass**. On macOS the regular Homebrew `ffmpeg` may not include it; install `ffmpeg-full` (`brew install ffmpeg-full`) and `cutroom` will find it automatically, or set `FFMPEG` to a build with the `ass` filter.
 
@@ -73,7 +80,11 @@ Burned captions need an ffmpeg built with **libass**. On macOS the regular Homeb
 sh scripts/new_workspace.sh ~/Movies/edits/my-video /path/to/take.mov
 cd ~/Movies/edits/my-video
 
-# 2. listen
+# 2. optional: the whole baseline in one command
+/path/to/cutroom/.venv/bin/python /path/to/cutroom/scripts/run.py . --format reel --target 45
+
+# or one pass at a time:
+# transcribe
 /path/to/cutroom/.venv/bin/python /path/to/cutroom/scripts/transcribe.py . --lang en
 
 # 3. assemble
@@ -87,11 +98,13 @@ cd ~/Movies/edits/my-video
 /path/to/cutroom/.venv/bin/python /path/to/cutroom/scripts/render.py . --draft
 /path/to/cutroom/.venv/bin/python /path/to/cutroom/scripts/render.py .
 
-# 7. proof
+# 7. proof and delivery
 /path/to/cutroom/.venv/bin/python /path/to/cutroom/scripts/verify.py .
+/path/to/cutroom/.venv/bin/python /path/to/cutroom/scripts/stills.py .
+/path/to/cutroom/.venv/bin/python /path/to/cutroom/scripts/chapters.py .
 ```
 
-The result is `out/<name>.mp4`, the direction is in `plan.md`, and the proof is in `cuts/verify_<name>.md`.
+The result is `out/<name>.mp4`, the direction is in `plan.md`, the proof is in `cuts/verify_<name>.md`, the contact sheet is `out/stills.jpg`, and the upload copy is `out/upload.md`.
 
 ## The format gate
 
@@ -118,8 +131,9 @@ If the footage doesn't fit the chosen format, the skill says so instead of paddi
 
 ## Notes
 
-- The scripts are original and dependency-light: Python, numpy, ffmpeg and Whisper.
-- `render.py` is an assembly renderer, not a motion-graphics engine. Context scenes and takeovers are directed in `plan.json` and built in your editor of choice; the skill tells you when a line earns one.
+- The scripts are original and dependency-light: Python, numpy, Pillow, ffmpeg and Whisper.
+- `render.py` draws generic scene cards with a transparent hole for the creator: takeovers, side panels and phone/TV/editor/browser/laptop/call/cinema/polaroid/post contexts. It is not a full motion-graphics engine; for custom graphics, add a `broll` clip or a real screenshot with `props.image`.
+- The SFX library is synthesised locally, so there is no sample pack to license.
 - Transcription is CPU-only with `faster-whisper`; `mlx-whisper` may use the GPU on Apple Silicon. Run one heavy job at a time.
 - No footage, music or personal media is included in this repo.
 

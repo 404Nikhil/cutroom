@@ -279,6 +279,45 @@ def main() -> None:
         if len(beats) >= 2 and beats[-1]["stage"] == beats[-2]["stage"] == stage and stage != "face":
             stage = "face"
             props = {}
+        # Give each stage the props the renderer needs. The card text is always the creator's
+        # line, never an invented summary.
+        if stage in CONTEXT:
+            props = {
+                "device": stage,
+                "text": text,
+                "handle": args.handle,
+                "label": STAGE_LABEL.get(stage, stage.upper()),
+            }
+            if stage == "phone":
+                props.update({"app": "MESSAGES", "notif": text, "likes": "12.4K", "comments": "312"})
+            elif stage == "tv":
+                props.update({"ticker": text})
+            elif stage == "browser":
+                props.update({"url": "your-site.com/the-line"})
+            elif stage == "post":
+                props.update({"name": args.handle, "likes": "12,408"})
+            elif stage == "polaroid":
+                props.update({"caption": text})
+        elif stage == "takeover":
+            if has_number(text):
+                number = re.search(r"\d[\d.,]*%?", text)
+                props = {
+                    "kind": "number",
+                    "value": number.group(0) if number else text,
+                    "label": text,
+                    "kicker": "BY THE NUMBERS",
+                }
+            elif re.search(r"\b(step|first|second|third|finally)\b", text.lower()):
+                items = [part.strip() for part in re.split(r"[,;]", text) if part.strip()][:5]
+                props = {"kind": "list", "title": text, "items": items or [text], "kicker": "THE STEPS"}
+            else:
+                props = {"kind": "statement", "text": text, "kicker": "THE POINT"}
+        elif stage == "beside":
+            props = {
+                "side": "left" if index % 2 == 0 else "right",
+                "kicker": "ONE IDEA",
+                "text": text,
+            }
         beats.append(
             {
                 "at": round(unit["at"], 2),
@@ -304,6 +343,75 @@ def main() -> None:
             if beats[index]["stage"] == "face":
                 beats[index]["stage"] = "takeover"
                 beats[index]["props"] = {"kind": "statement"}
+
+    for index, beat in enumerate(beats):
+        beat["until"] = round(beats[index + 1]["at"], 2) if index + 1 < len(beats) else round(cursor, 2)
+
+    def short_phrase(text: str, count: int = 3, key: bool = False) -> str:
+        words = [word for word in re.split(r"\s+", text.strip()) if word]
+        if key:
+            stop = {
+                "this", "that", "these", "those", "is", "are", "was", "were", "the", "a", "an",
+                "of", "and", "or", "to", "in", "on", "for", "with", "it", "my", "your", "our",
+                "here", "there", "i", "we", "you", "he", "she", "they", "so", "but", "just",
+            }
+            content = [word for word in words if re.sub(r"[^\w']", "", word.lower()) not in stop]
+            chosen = content[:count] if content else words[-count:]
+            return " ".join(chosen).strip(".,!?;:")
+        return " ".join(words[:count]).strip(".,!?;:")
+
+    # A small, deliberate type layer. The cards carry the rest.
+    type_events = []
+    if beats:
+        first = beats[0]
+        phrase = short_phrase(first["text"], 2, key=True)
+        if phrase:
+            type_events.append(
+                {
+                    "at": round(first["at"] + 0.10, 2),
+                    "until": round(min(first["at"] + 1.60, first["until"]), 2),
+                    "style": "slam",
+                    "text": phrase.upper(),
+                    "pos": "upper",
+                }
+            )
+        for beat in beats:
+            if has_number(beat["text"]):
+                number = re.search(r"\d[\d.,]*%?", beat["text"])
+                type_events.append(
+                    {
+                        "at": round(beat["at"] + 0.10, 2),
+                        "until": round(min(beat["at"] + 1.80, beat["until"]), 2),
+                        "style": "pop",
+                        "text": number.group(0) if number else beat["text"],
+                        "pos": "upper",
+                    }
+                )
+                break
+        last = beats[-1]
+        phrase = short_phrase(last["text"], 2, key=True)
+        if phrase and (not type_events or phrase.upper() != type_events[0]["text"]):
+            type_events.append(
+                {
+                    "at": round(max(last["at"] + 0.20, last["at"]), 2),
+                    "until": round(min(last["at"] + 2.00, last["until"]), 2),
+                    "style": "marker",
+                    "text": phrase,
+                    "pos": "upper",
+                }
+            )
+    type_events = [event for event in type_events if event["until"] > event["at"] + 0.2]
+
+    # Sparse sound cues. The renderer synthesises the files if they are missing.
+    sfx = []
+    if cursor > 0.5:
+        sfx.append({"at": 0.0, "name": "hit", "db": -14})
+    for index, beat in enumerate(beats[1:], 1):
+        if beat["stage"] != "face" and beats[index - 1]["stage"] == "face":
+            sfx.append({"at": beat["at"], "name": "whoosh", "db": -16})
+    if beats and beats[-1]["at"] > 1.0:
+        sfx.append({"at": beats[-1]["at"], "name": "hit", "db": -15})
+    sfx = sfx[: 6 if args.format == "reel" else 8]
 
     context_opportunities = []
     for beat in beats:
@@ -418,12 +526,15 @@ def main() -> None:
         "fps": fps,
         "speed": speed,
         "grade": "clean",
+        "accent": "#F0412B",
         "handle": args.handle,
         "targets": targets,
         "keep": keep,
         "captions": captions,
         "music": None,
-        "sfx": [],
+        "type": type_events,
+        "sfx": sfx,
+        "clean_audio": False,
         "hook_candidates": hook_candidates,
         "beats": beats,
         "context": context_opportunities,
@@ -473,6 +584,16 @@ def main() -> None:
             lines.append(f"| {timecode(item['at'])} | {STAGE_LABEL.get(item['stage'], item['stage'])} | {item['why'].replace('|', '\\|')} |")
     else:
         lines.append("None found. That is fine; do not invent one.")
+    lines += ["", "## Type and sound", ""]
+    if type_events:
+        lines += ["| Time | Style | Text |", "|---|---|---|"]
+        for event in type_events:
+            lines.append(f"| {timecode(event['at'])} | {event['style']} | {event['text'].replace('|', '\\|')} |")
+    else:
+        lines.append("No type events. Add them by hand where a line needs to land.")
+    if sfx:
+        lines.append("")
+        lines.append("SFX: " + ", ".join(f"{event['name']} at {timecode(event['at'])}" for event in sfx) + ".")
     lines += ["", "## To do", ""]
     lines += [f"- [ ] {item}" for item in todo]
     lines += [

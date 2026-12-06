@@ -80,7 +80,12 @@ Use these before calling an edit finished. Tick the format's list; skip the othe
 - [ ] No text over the mouth, eyes or hands.
 - [ ] No empty plates.
 - [ ] No cramped layout.
-- [ ] Stills checked at every beat and transition.
+- [ ] Every card matches the line that triggered it.
+- [ ] The transparent hole shows the creator, not the ceiling or a hand.
+- [ ] No captions stacked under a card's own text.
+- [ ] Type does not cover a caption.
+- [ ] Every B-roll is motivated and stays 2–5 s.
+- [ ] Stills checked at every beat, card and type event.
 - [ ] First 3 s checked without sound.
 - [ ] Last 2 s checked for a dead tail.
 
@@ -92,6 +97,7 @@ Use these before calling an edit finished. Tick the format's list; skip the othe
 - [ ] Music lifts in pauses.
 - [ ] No music swell under a critical sentence.
 - [ ] SFX sparse and on meaning.
+- [ ] No SFX on every cut.
 - [ ] No canned applause or laugh track.
 - [ ] Room tone is not dead silent.
 - [ ] Credits or licence checked for the music.
@@ -116,4 +122,5 @@ Use these before calling an edit finished. Tick the format's list; skip the othe
 - [ ] Open items listed (screenshot, name, re-record).
 - [ ] Music credit given.
 - [ ] Upload copy given (film) or caption/cover given (reel).
+- [ ] `out/stills.jpg` and `out/upload.md` checked.
 - [ ] Lasting notes added to `reference/NOTES.md`.

@@ -102,6 +102,8 @@ The context rule: **when the creator names a thing, the frame can become that th
 5. Make the detail readable on a phone.
 6. Leave the stage before it overstays. 2–8 s on a reel, 4–12 s on a film.
 
+`cutroom` draws these as generic cards with a transparent hole for the creator. That is the floor, not the ceiling: when the creator gives you the real page, logo or screenshot, put it in `assets/` and set `props.image` on the card, or add the real thing as a `broll` clip.
+
 ### What not to do
 
 - a generic grey dashboard with no words;

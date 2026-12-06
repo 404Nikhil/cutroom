@@ -279,6 +279,23 @@ def main() -> None:
             missing, extra, unclear = compare(expected, heard, cuts)
     tech_info, loudness, black, freeze = technical(render)
 
+    # A static type card is intentionally frozen. Do not report it as a defect.
+    card_intervals = [
+        (float(beat.get("at", 0)), float(beat.get("until", 0)))
+        for beat in (plan.get("beats") or [])
+        if str(beat.get("stage", "face")).lower() != "face"
+    ]
+
+    def on_card(line: str) -> bool:
+        match = re.search(r"(?:freeze_start|black_start):\s*([\d.]+)", line)
+        if not match or not card_intervals:
+            return False
+        at = float(match.group(1))
+        return any(a - 0.25 <= at <= b + 0.25 for a, b in card_intervals)
+
+    freeze = [line for line in freeze if not on_card(line)]
+    black = [line for line in black if not on_card(line)]
+
     format_name = plan.get("format", "reel")
     warnings = []
     duration = tech_info["duration"]

@@ -30,6 +30,17 @@ The raw file is **copied**, never moved. Existing files are left alone.
 
 ---
 
+## One command for the baseline
+
+```
+.venv/bin/python scripts/run.py <workspace> --format reel|film [--target 45] [--handle @you]
+```
+
+It runs transcribe → assemble → plan → render → verify → stills → chapters. Use it for the first
+cut; then read `cuts/cut_sheet.md` and `plan.md` and make the judgement calls before the final render.
+
+---
+
 ## 1. Transcribe
 
 ```
@@ -132,8 +143,10 @@ Writes `plan.json` and `plan.md`.
 | `keep` | `edl.keep` | pieces to render |
 | `captions` | format default | see below |
 | `music` | `null` | see below |
-| `sfx` | `[]` | `[{"at": 3.2, "file": "assets/hit.wav", "db": -10}]` |
-| `beats` | generated | the director's beat strip |
+| `type` | generated | `[{"at", "until", "style", "text", "pos"}]` |
+| `sfx` | generated | `[{"at": 3.2, "name": "hit", "db": -12}]` or a custom `file` |
+| `clean_audio` | `false` | add a gentle high-pass/low-pass before the mix |
+| `beats` | generated | the scene strip, each with `at`, `until`, `stage`, `props` |
 | `hook_candidates` | generated | scored openings |
 | `context` | generated | lines that can become a scene |
 | `rhythm` | generated | one-line beat strip |
@@ -154,6 +167,67 @@ A piece:
 
 - `zoom` — 1.0 is the full frame; 1.06–1.12 is a punch-in. Apply it to a stressed thought, not every cut.
 - `focus` — 0.0–1.0 horizontal crop centre. 0.5 is centre; 0.35 keeps a face that sits left of centre.
+
+A beat (a scene):
+
+```json
+{
+  "at": 4.17,
+  "until": 6.58,
+  "stage": "takeover",
+  "why": "the creator's line",
+  "text": "I edited this whole video on my phone.",
+  "props": {
+    "kind": "statement",
+    "text": "I edited this whole video on my phone.",
+    "kicker": "THE POINT",
+    "dark": true
+  }
+}
+```
+
+`at` and `until` are output seconds. Beats should cover the whole runtime without overlapping. The
+renderer draws these stages:
+
+| `stage` | What it draws | Useful `props` |
+|---|---|---|
+| `face` | the base cut | — |
+| `beside` | a side panel with one idea | `side`, `kicker`, `text`, `items` |
+| `takeover` | a full-frame type plate | `kind` (`statement`/`number`/`list`/`chapter`), `text`, `title`, `value`, `label`, `items`, `dark` |
+| `broll` | another clip full frame | `clip`, `label` |
+| `phone` | phone mock-up with a transparent screen hole | `text`, `app`, `notif`, `likes`, `comments` |
+| `tv` | TV with a live badge and ticker | `text`, `ticker` |
+| `editor` | dark NLE with monitor, inspector and timeline | `text`, `url` |
+| `browser` | browser window with a page hole | `text`, `url`, `image` |
+| `laptop` | laptop with a screen hole | `text` |
+| `call` | call grid with one creator tile | `text` |
+| `cinema` | cinema screen and seats | `text` |
+| `polaroid` | paper photo with a caption | `caption`, `text` |
+| `post` | social post card with a photo hole | `text`, `name`, `likes` |
+
+The hole in a context card is transparent: the base cut shows through, so the creator is inside the
+device rather than pasted next to it. Cards are generic. Put a real screenshot in `assets/` and set
+`props.image` to its workspace-relative path; the card fills the screen with it and keeps a
+transparent creator bubble on top.
+
+Type events:
+
+```json
+{"at": 0.1, "until": 1.6, "style": "slam", "text": "FIRST LINE", "pos": "center"}
+```
+
+`style`: `slam`, `pop`, `kicker`, `marker`, `sub`. `pos`: `center`, `top`, `upper`, `bottom`, `lower`,
+`left`, `right`. Use `*asterisks*` around a word to put it in the accent colour. Captions are
+suppressed automatically while a non-face card is on screen, so the card's own text is not covered.
+
+SFX:
+
+```json
+{"at": 4.17, "name": "whoosh", "db": -16}
+```
+
+Built-in names: `hit`, `whoosh`, `pop`, `click`, `static`. The files are synthesised into
+`.work/sfx/` on demand. To use your own, set `"file": "assets/my-hit.wav"` instead of `name`.
 
 Captions:
 
@@ -196,7 +270,8 @@ Music:
 3. the beat strip;
 4. context opportunities with the creator's line as `why`;
 5. the rhythm string and layout share;
-6. the to-do list.
+6. the type and SFX cues;
+7. the to-do list.
 
 Edit `plan.json` before rendering. Re-running `plan.py` overwrites it.
 
@@ -217,8 +292,10 @@ Edit `plan.json` before rendering. Re-running `plan.py` overwrites it.
 | `--draft` | 640 px wide, CRF 23, fast preset |
 | `--width 854` | override the output width |
 | `--v 2` | write `out/<name>_v2.mp4` for a review round |
-| `--no-captions` | skip the caption burn |
+| `--no-captions` | skip the caption events (type events still render) |
 | `--no-music` | skip the music bed |
+| `--no-cards` | skip scene cards for a faster base-cut preview |
+| `--no-sfx` | skip the sound cues |
 | `--crf 18` | override the final quality |
 
 Burned captions need an ffmpeg with libass. The renderer prefers `ffmpeg-full` if it is installed; if no `ass` filter is available it prints a warning and renders without captions. Set `FFMPEG` to a build with libass to fix it.
@@ -229,7 +306,10 @@ The renderer:
 - joins by decoding, not stream copy, so frames and audio stay in sync;
 - applies `zoom` / `focus` per piece;
 - fits a wide source to 9:16 by cropping around the focus; fits a tall source to 16:9 on a blurred copy instead of black bars;
-- burns word-group captions from `audio/words.json`;
+- draws takeover, side-panel and context cards from `plan.json` with a transparent hole for the creator;
+- overlays `broll` clips;
+- burns type events and word-group captions from `audio/words.json`;
+- mixes SFX cues from the built-in synthesised library (or a custom file);
 - mixes the music with a sidechain duck;
 - normalises to about −14 LUFS;
 - writes `out/<name>_draft.mp4` or `out/<name>.mp4`.
@@ -262,9 +342,26 @@ Clean target:
 
 If the word check cannot run (no Whisper installed), the report still gives the sound test and technical checks. Say so instead of claiming a clean proof.
 
+### Stills
+
+```
+.venv/bin/python scripts/stills.py <workspace> [--file out/name.mp4] [--at 1.2,4.5] [--cols 4]
+```
+
+Writes `out/stills.jpg`: a labelled contact sheet of every beat, type event and scene boundary. Use it to check text over the face, empty plates, cramped layouts and cards that do not match the line.
+
 ---
 
 ## 6. Deliver
+
+```
+.venv/bin/python scripts/chapters.py <workspace>
+```
+
+Writes `out/upload.md`:
+
+- for a film: title, description skeleton, chapters, tags, thumbnail prompt and credits;
+- for a reel: caption, cover-frame note and handle.
 
 - final: `out/<name>.mp4`
 - draft: `out/<name>_draft.mp4`

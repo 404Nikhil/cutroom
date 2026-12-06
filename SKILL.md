@@ -83,6 +83,8 @@ If they have no music, leave the bed out for the first pass. Do not block the ed
 
 Every edit runs these in order. Do not skip the proof pass.
 
+`scripts/run.py` runs the whole baseline in one command when you want a first cut fast. It is not a substitute for the judgement pass: it transcribes, assembles, plans, renders, proves, makes stills and writes the upload copy, then tells you what to fix.
+
 ### Pass 0 — Set up the room
 
 One workspace per video. Copy the raw files in; never move or modify the originals.
@@ -256,12 +258,15 @@ The renderer:
 - keeps the source frame rate and aspect on a film;
 - crops to 9:16 on a reel, face-centred by default;
 - alternates framing only where the plan asks (`zoom` and `focus` per piece);
-- burns word-group captions with the active word accented;
+- draws **scene cards** for takeovers, side panels and context devices — phone, TV, editor, browser, laptop, call, cinema, polaroid and post — with a transparent hole so the creator stays inside the frame;
+- overlays **B-roll** clips when a beat has `stage: "broll"` and a `props.clip`;
+- burns **type** events (slam, pop, kicker, marker) and word-group captions with the active word accented;
+- mixes **SFX** on the cues in `plan.json` (the small library is synthesised on demand);
 - ducks the music under the voice;
 - normalises the mix to −14 LUFS;
 - writes `out/<name>_draft.mp4` or `out/<name>.mp4`.
 
-If a context scene is not in the renderer, build it in the editor of choice and drop the result into `raw/` as a new source, or add it as a `broll` piece. Do not let a missing graphic stop the cut.
+The cards are generic by design: no fake brand marks, no invented claims. If you have a real screenshot or logo, put it in `assets/` and set `props.image` on the card. If a scene needs custom motion graphics, build it in your editor and add it as a `broll` clip. Do not let a missing graphic stop the cut.
 
 ### Pass 5 — Proof
 
@@ -283,10 +288,17 @@ On clean audio the target is: **100 % of kept words present, 0 cuts inside sound
 
 Then look at the frames:
 
-- `stills` around every beat, transition and type event;
-- text over the face;
+```
+.venv/bin/python scripts/stills.py <workspace> --file out/<name>.mp4
+```
+
+Open `out/stills.jpg` and check:
+
+- text over the face, eyes or hands;
 - empty plates and cramped layouts;
-- a stage that does not match the line;
+- a card that does not match the line;
+- a hole that shows the wrong part of the frame;
+- type stacked on top of a caption;
 - the first 3 s without sound;
 - the last 2 s for a dead tail.
 
@@ -302,6 +314,8 @@ Give the creator:
 - the music file and its credit requirement;
 - for a film: title, description with the first two lines as the hook, chapters checked against the cut, tags and a thumbnail prompt;
 - for a reel: caption text, cover frame and the handle used.
+
+`scripts/chapters.py` writes `out/upload.md` with the chapters, description skeleton, tags and thumbnail prompt for a film, or the caption and cover note for a reel.
 
 Ask them to watch it once at full size and once on a phone.
 
@@ -347,10 +361,11 @@ If the note is a lasting preference ("always…", "never…"), add it to `refere
 Keep one edit running at a time. Transcription is CPU-only by default; on Apple Silicon `mlx-whisper` may use the GPU, which is fine for a single job but not alongside a render. Use drafts before finals, and do not promise a render time without measuring the machine.
 
 ```
-sh setup.sh        # one-time: .venv with Whisper + numpy
+sh setup.sh        # one-time: .venv with Whisper + numpy + Pillow
+.venv/bin/python scripts/doctor.py
 ```
 
-Needs `ffmpeg` on PATH or `FFMPEG=/path/to/ffmpeg`. Burned captions need an ffmpeg with libass: `brew install ffmpeg-full` provides one, and the renderer finds it automatically. Python 3.9+.
+Needs `ffmpeg` on PATH or `FFMPEG=/path/to/ffmpeg`, plus Pillow for scene cards. Burned captions need an ffmpeg with libass: `brew install ffmpeg-full` provides one, and the renderer finds it automatically. Python 3.9+.
 
 ---
 
@@ -363,6 +378,10 @@ sh setup.sh
 # new workspace (copies the raw file)
 sh scripts/new_workspace.sh ~/Movies/edits/my-video /path/to/take.mov
 
+# optional: the whole baseline in one command
+.venv/bin/python scripts/run.py <workspace> --format reel|film --target 45
+
+# or run the passes one at a time:
 # 1. listen
 .venv/bin/python scripts/transcribe.py <workspace> [--lang en]
 
@@ -376,8 +395,10 @@ sh scripts/new_workspace.sh ~/Movies/edits/my-video /path/to/take.mov
 .venv/bin/python scripts/render.py <workspace> --draft
 .venv/bin/python scripts/render.py <workspace>
 
-# 5. proof
+# 5. proof and delivery
 .venv/bin/python scripts/verify.py <workspace>
+.venv/bin/python scripts/stills.py <workspace>
+.venv/bin/python scripts/chapters.py <workspace>
 ```
 
 ---

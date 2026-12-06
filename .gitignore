@@ -1,0 +1,17 @@
+.DS_Store
+.venv/
+__pycache__/
+*.pyc
+.work/
+out/
+renders/
+audio/
+cuts/
+raw/
+.captions.ass
+*.mov
+*.mp4
+*.wav
+*.aiff
+*.srt
+*.vtt
